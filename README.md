@@ -5,7 +5,6 @@ live, every second, keeps a 24-hour history, sends **Telegram alerts**, and can 
 dashboard** (like a tiny Netdata).
 
 - Live numbers for traffic In / Out, gauges for CPU, RAM and Disk (yellow from 50 %, red from 80 %)
-- One small dial for **every CPU core** (as many dials as the server has cores)
 - A section with the number of established **TCP** connections and connected **UDP** sockets (same numbers as
   `ss -Htan state established | wc -l` and `ss -Hun | wc -l`), for every server
 - An **Uptime** section in days, hours and minutes

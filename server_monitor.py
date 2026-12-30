@@ -1750,17 +1750,9 @@ main{padding:4px 18px 24px;max-width:1180px;margin:auto;display:grid;gap:14px}
 .cw canvas{position:absolute;left:0;top:0;width:100%;height:100%;display:block;touch-action:pan-y}
 main>*,.panel{min-width:0}
 .two{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
-#cores{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:10px}
-.cdial{--c:var(--cpu);text-align:center;background:rgba(255,255,255,.025);border:1px solid var(--line);border-radius:14px;padding:6px 4px 4px}
-.cdial.warn{--c:var(--warn)}.cdial.hot{--c:var(--bad)}
-.cname{font-size:11px;color:var(--muted)}
-.cdial svg{width:100%;display:block}
-.cdial .num{font-size:44px}
 .up3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;padding:4px 0 6px}
 .up3 b{display:block;font:700 36px/1.15 Roboto,system-ui,sans-serif;font-variant-numeric:tabular-nums}
 .up3 span{color:var(--muted);font-size:13px}
-.foot{display:flex;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:13px}
-.foot span{background:var(--p2);border:1px solid var(--line);border-radius:999px;padding:3px 12px}
 
 .btn{background:var(--p2);color:var(--text);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font:inherit;font-size:13px;cursor:pointer}
 .btn:hover{border-color:#2a5d8a}.btn.pri{background:#0a5a52;border-color:#0f7a6e;color:#fff}.btn.danger{color:var(--bad)}
@@ -1824,8 +1816,6 @@ label.f{display:block;font-size:13px;color:var(--muted);margin:2px 0 4px}
     <div class="panel"><div class="ph"><h2>RAM usage</h2><div class="chips"><span><i style="background:var(--ram)"></i><b id="lgRam">-</b></span></div></div><div class="cw"><canvas id="cRam"></canvas></div></div>
   </section>
   <section class="panel"><div class="ph"><h2>Disk usage</h2><div class="chips"><span><i style="background:var(--disk)"></i><b id="lgDisk">-</b></span></div></div><div class="cw"><canvas id="cDisk"></canvas></div></section>
-  <section class="panel"><div class="ph"><h2>CPU cores</h2></div><div id="cores"></div></section>
-  <div class="foot"><span id="fLoad"></span><span id="fSwap"></span></div>
   <section class="nums" id="connPanel">
     <div class="panel gauge plain" style="--col:var(--cpu)"><div class="gname">TCP connections</div><span class="num" id="cTcp">-</span><span class="unit">established</span><div class="gsub">like ss -Htan state established</div></div>
     <div class="panel gauge plain" style="--col:var(--ram)"><div class="gname">UDP connections</div><span class="num" id="cUdp">-</span><span class="unit">connected sockets</span><div class="gsub">like ss -Hun</div></div>
@@ -1926,7 +1916,7 @@ const pad = n => String(n).padStart(2, '0');
 function tl(t, secs){ const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()) + (secs ? ':' + pad(d.getSeconds()) : ''); }
 
 /* ---------- gauges ---------- */
-const CX = 100, CY = 96, R = 72, G = {}, CG = [];
+const CX = 100, CY = 96, R = 72, G = {};
 const pol = (a, r) => [CX + r * Math.cos(a * Math.PI / 180), CY + r * Math.sin(a * Math.PI / 180)];
 const ARC = (() => { const [x0, y0] = pol(135, R), [x1, y1] = pol(405, R); return `M${x0.toFixed(2)} ${y0.toFixed(2)} A${R} ${R} 0 1 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`; })();
 function buildGauges(){
@@ -1951,22 +1941,6 @@ function buildGauges(){
     G[k] = {e, cur: 0, target: 0, fill: q('.fill'), needle: q('.needle'), num: q('.num'), unit: q('.unit'), mx: q('.mx'), sub: q('.gsub')}; });
   tick();
 }
-/* one small dial per CPU core (the number of dials follows the number of cores) */
-function syncCores(n){
-  if (CG.length === n && $('cores').children.length === n) return;
-  CG.length = 0;
-  $('cores').innerHTML = Array.from({length: n}, (_, i) => `<div class="cdial" id="cd-${i}"><div class="cname">CPU${i}</div>
-    <svg viewBox="0 14 200 140" aria-hidden="true"><path class="track" d="${ARC}"/><path class="fill" d="${ARC}" pathLength="100"/>
-    <g class="needle"><path d="M-9 -3.2 L54 0 L-9 3.2Z"/></g><circle class="hub" cx="100" cy="96" r="8"/><circle class="hubin" cx="100" cy="96" r="3"/>
-    <text class="num" x="100" y="138" text-anchor="middle">-</text></svg></div>`).join('');
-  for (let i = 0; i < n; i++){ const e = $('cd-' + i), q = x => e.querySelector(x); CG.push({e, cur: 0, target: 0, fill: q('.fill'), needle: q('.needle'), num: q('.num')}); }
-}
-function setCore(i, v){
-  const g = CG[i]; if (!g) return;
-  g.target = clamp(v / 100, 0, 1); g.num.textContent = Math.round(v);
-  const l = level(v); g.e.classList.toggle('warn', l === 1); g.e.classList.toggle('hot', l === 2);
-  if (!raf) raf = requestAnimationFrame(tick);
-}
 const level = pct => pct >= 80 ? 2 : pct >= 50 ? 1 : 0;
 const p1 = v => v >= 99.95 ? '100' : v.toFixed(1);  // "100" instead of "100.0" so the number never touches the scale
 function fmtPair(used, total){
@@ -1984,7 +1958,7 @@ function setGauge(k, frac, num, unit, mx, sub, lvl){
 }
 function tick(){
   let busy = false;
-  for (const g of [...Object.values(G), ...CG]){
+  for (const g of Object.values(G)){
     if (!g.fill) continue;
     const d = g.target - g.cur;
     if (Math.abs(d) > .0008){ g.cur += d * .14; busy = true; } else g.cur = g.target;
@@ -2133,7 +2107,7 @@ function render(){
   setGauge('rx', rx / top, a[0], a[1], mx, `Peak ${fmtRate(pkRx, unit)} (${wl})`);
   setGauge('tx', tx / top, b[0], b[1], mx, `Peak ${fmtRate(pkTx, unit)} (${wl})`);
   const mp = 100 * live.mem.used / tot;
-  setGauge('cpu', live.cpu / 100, p1(live.cpu), '%', '100', `${meta.cores || live.cores.length} core${(meta.cores || live.cores.length) === 1 ? '' : 's'} · load ${live.load[0].toFixed(2)}`, level(live.cpu));
+  setGauge('cpu', live.cpu / 100, p1(live.cpu), '%', '100', `${meta.cores || live.cores.length} core${(meta.cores || live.cores.length) === 1 ? '' : 's'}`, level(live.cpu));
   setGauge('ram', mp / 100, p1(mp), '%', '100', fmtPair(live.mem.used, tot), level(mp));
   const dk = live.disk || {total: 0, used: 0}, dp = dk.total ? 100 * dk.used / dk.total : 0;
   setGauge('disk', dp / 100, p1(dp), '%', '100', dk.total ? fmtPair(dk.used, dk.total) : 'n/a', level(dp));
@@ -2148,9 +2122,6 @@ function render(){
   drawChart($('cCpu'), Object.assign({tEnd, max: 100, series: [ser('CPU', '--cpu', S.cpu)]}, pct));
   drawChart($('cRam'), Object.assign({tEnd, max: 100, series: [ser('RAM', '--ram', S.mem)]}, pct));
   drawChart($('cDisk'), Object.assign({tEnd, max: 100, series: [ser('Disk', '--disk', S.disk)]}, pct));
-  syncCores(live.cores.length); live.cores.forEach((v, i) => setCore(i, v));
-  $('fLoad').textContent = 'Load ' + live.load.map(x => x.toFixed(2)).join(' / ');
-  $('fSwap').textContent = live.mem.swap_total ? `Swap ${fmtBytes(live.mem.swap_used)} / ${fmtBytes(live.mem.swap_total)}` : 'Swap off';
   const cn = live.conns; $('connPanel').style.display = cn ? '' : 'none';
   if (cn){ $('cTcp').textContent = cn.tcp.toLocaleString('en-US'); $('cUdp').textContent = cn.udp.toLocaleString('en-US'); }
   const up = live.uptime || 0; $('upD').textContent = Math.floor(up / 86400); $('upH').textContent = Math.floor(up % 86400 / 3600); $('upM').textContent = Math.floor(up % 3600 / 60);
@@ -2197,7 +2168,7 @@ function resetView(){
   if (!raf) raf = requestAnimationFrame(tick);
   for (const id of ['cNet', 'cCpu', 'cRam', 'cDisk']){ const cv = $(id); cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); hover[id] = null; }
   for (const id of ['lgRx', 'lgTx', 'lgCpu', 'lgRam', 'lgDisk']) $(id).textContent = '-';
-  CG.length = 0; $('cores').innerHTML = ''; $('netNote').textContent = ''; $('iface').innerHTML = '';
+  $('netNote').textContent = ''; $('iface').innerHTML = '';
 }
 function selectServer(id){
   if (id === SID) return;
